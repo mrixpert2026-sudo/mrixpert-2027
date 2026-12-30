@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inscripción | MRIXpert 2027</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071426;color:#eef4ff;font-family:Arial,sans-serif;padding:25px 14px}
+.container{max-width:760px;margin:auto}
+header{text-align:center;margin-bottom:25px}
+header h1{color:#55c9e8;margin-bottom:8px}
+header p{color:#b7c8dc;line-height:1.5}
+form{background:#10243c;border:1px solid #29445d;border-radius:16px;padding:25px}
+h2{font-size:18px;color:#55c9e8;border-bottom:1px solid #35516c;padding-bottom:10px;margin-top:25px}
+label{display:block;margin:15px 0 7px;font-size:14px;color:#dce9f7}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid #48627c;background:#071426;color:white;font-size:15px}
+input[type=file]{padding:10px}
+button{width:100%;padding:15px;border:0;border-radius:9px;background:#16a5c7;color:white;font-weight:bold;font-size:16px;margin-top:24px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.note{font-size:12px;color:#a9bfd4;line-height:1.5}
+#message{margin-top:16px;padding:12px;border-radius:8px;display:none;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>MRIXpert 2027</h1>
+<p>CONSULTING &amp; TRAINING<br>
+Formulario oficial de inscripción</p>
+</header>
+
+<form id="enrollmentForm">
+<h2>1. Datos personales</h2>
+
+<label>Nombres y apellidos *</label>
+<input name="full_name" required maxlength="150">
+
+<label>DNI *</label>
+<input name="dni" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric">
+
+<label>Correo electrónico *</label>
+<input name="email" type="email" required>
+
+<label>Celular / WhatsApp *</label>
+<input name="phone" required maxlength="20">
+
+<h2>2. Información académica</h2>
+
+<label>Grado de instrucción *</label>
+<select name="education_level" required>
+<option value="">Seleccionar</option>
+<option>Estudiante</option>
+<option>Bachiller</option>
+<option>Licenciado</option>
+<option>Magíster</option>
+<option>Doctorado</option>
+<option>Otro</option>
+</select>
+
+<label>Si seleccionó Otro, especifique</label>
+<input name="education_other" maxlength="100">
+
+<label>Profesión *</label>
+<input name="profession" required maxlength="120">
+
+<label>Institución donde trabaja o estudia</label>
+<input name="institution" maxlength="180">
+
+<h2>3. Convocatoria académica</h2>
+
+<label>Curso / ciclo académico disponible *</label>
+<select name="offering_id" id="offering" required>
+<option value="">Cargando convocatorias...</option>
+</select>
+<p class="note">Seleccione la convocatoria publicada a la que desea inscribirse.</p>
+
+<h2>4. Documentación</h2>
+
+<label>Adjuntar CV (PDF) *</label>
+<input id="cv" type="file" accept=".pdf,application/pdf" required>
+<p class="note">Tamaño máximo: 10 MB.</p>
+
+<h2>5. Información de pago</h2>
+
+<label>Medio de pago *</label>
+<select name="payment_method" required>
+<option value="">Seleccionar</option>
+<option value="yape">Yape</option>
+<option value="plin">Plin</option>
+<option value="bcp">BCP</option>
+<option value="interbank">Interbank</option>
+<option value="bbva">BBVA</option>
+</select>
+
+<label>Número de operación *</label>
+<input name="payment_reference" required maxlength="100">
+
+<label>Adjuntar comprobante de pago *</label>
+<input id="voucher" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+<p class="note">Formatos permitidos: PDF, JPG y PNG. Tamaño máximo: 10 MB.</p>
+
+<p class="note">El pago será revisado por la administración de MRIXpert. La inscripción quedará pendiente de validación.</p>
+
+<button id="submitBtn" type="submit">ENVIAR INSCRIPCIÓN</button>
+<div id="message" role="status"></div>
+</form>
+</div>
+
+<script>
+const SUPABASE_URL = "https://rcpvbajulhilzedmdlek.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SYMwPfhdcZI3TJZm78x1UQ_J5wTIa1U";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const form = document.getElementById("enrollmentForm");
+const offeringSelect = document.getElementById("offering");
+const message = document.getElementById("message");
+const submitBtn = document.getElementById("submitBtn");
+
+function showMessage(text,success=false){
+  message.style.display="block";
+  message.style.background=success?"#174c3b":"#63302d";
+  message.textContent=text;
+}
+
+async function loadOfferings(){
+  const {data,error}=await supabaseClient
+    .from("course_offerings")
+    .select("id,name,cycle_label,start_date,modality")
+    .eq("is_published",true)
+    .order("start_date");
+
+  offeringSelect.innerHTML='<option value="">Seleccionar convocatoria</option>';
+
+  if(error){
+    offeringSelect.innerHTML='<option value="">No se pudieron cargar las convocatorias</option>';
+    console.error(error);
+    return;
+  }
+
+  if(!data || data.length===0){
+    offeringSelect.innerHTML='<option value="">No hay convocatorias publicadas</option>';
+    return;
+  }
+
+  data.forEach(item=>{
+    const option=document.createElement("option");
+    option.value=item.id;
+    option.textContent=[item.name,item.cycle_label,item.modality].filter(Boolean).join(" — ");
+    option.dataset.cycle=item.cycle_label || "";
+    offeringSelect.appendChild(option);
+  });
+}
+
+function validFile(file,types){
+  return file && file.size<=10*1024*1024 && types.includes(file.type);
+}
+
+async function uploadFile(file,folder){
+  const extension=file.name.split(".").pop().toLowerCase();
+  const path=`registrations/${crypto.randomUUID()}-${folder}.${extension}`;
+  const {error}=await supabaseClient.storage
+    .from("registration-private")
+    .upload(path,file,{upsert:false,contentType:file.type});
+  if(error) throw error;
+  return path;
+}
+
+form.addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  submitBtn.disabled=true;
+  submitBtn.textContent="ENVIANDO...";
+  message.style.display="none";
+
+  let cvPath=null;
+  let voucherPath=null;
+
+  try{
+    const fd=new FormData(form);
+    const cvFile=document.getElementById("cv").files[0];
+    const voucherFile=document.getElementById("voucher").files[0];
+
+    if(!validFile(cvFile,["application/pdf"])){
+      throw new Error("El CV debe ser PDF y no superar 10 MB.");
+    }
+
+    if(!validFile(voucherFile,["application/pdf","image/jpeg","image/png"])){
+      throw new Error("El comprobante debe ser PDF, JPG o PNG y no superar 10 MB.");
+    }
+
+    const selected=offeringSelect.selectedOptions[0];
+    if(!selected || !selected.value){
+      throw new Error("No hay una convocatoria válida seleccionada. Consulte con la administración.");
+    }
+
+    cvPath=await uploadFile(cvFile,"cv");
+    voucherPath=await uploadFile(voucherFile,"voucher");
+
+    const record={
+      full_name:fd.get("full_name").trim(),
+      dni:fd.get("dni").trim(),
+      email:fd.get("email").trim(),
+      phone:fd.get("phone").trim(),
+      education_level:fd.get("education_level"),
+      education_other:fd.get("education_other").trim() || null,
+      profession:fd.get("profession").trim(),
+      institution:fd.get("institution").trim() || null,
+      offering_id:selected.value,
+      cycle_label:selected.dataset.cycle || "Por confirmar",
+      payment_method:fd.get("payment_method"),
+      payment_reference:fd.get("payment_reference").trim(),
+      cv_path:cvPath,
+      voucher_path:voucherPath,
+      payment_status:"pendiente"
+    };
+
+    const {error}=await supabaseClient.from("enrollments").insert(record);
+    if(error) throw error;
+
+    form.reset();
+    showMessage("¡Solicitud enviada! Tu inscripción quedó pendiente de validación por la administración de MRIXpert 2027.",true);
+
+  }catch(error){
+    console.error(error);
+    showMessage("No se pudo completar la inscripción: "+error.message+
+      ". Si se cargaron documentos, comuníquese con administración para verificar el registro.");
+  }finally{
+    submitBtn.disabled=false;
+    submitBtn.textContent="ENVIAR INSCRIPCIÓN";
+  }
+});
+
+loadOfferings();
+</script>
+</body>
+</html>
